@@ -1,5 +1,0 @@
-User-agent: *
-Allow: /
-
-Sitemap: https://ethanvertforest.fr/sitemap.xml
-Sitemap: https://ethanvertforest.fr/ccbar/sitemap.xml
