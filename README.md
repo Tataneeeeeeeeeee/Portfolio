@@ -42,6 +42,8 @@ Everything tweakable lives in [`js/config.js`](js/config.js):
 index.html          markup + section shells
 css/style.css       design tokens, layout, components, responsive rules
 data.json           profile source of truth
+robots.txt          crawler rules + sitemap links (root page and /ccbar/ docs)
+sitemap.xml         sitemap for the root page
 js/
   config.js         all user-editable settings
   data-loader.js    fetches + normalises data.json (missing keys degrade safely)
