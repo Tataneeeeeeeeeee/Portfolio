@@ -1,4 +1,4 @@
-name: Deploy to OVH
+name: Mirror to ovh-home
 
 on:
   push:
@@ -6,33 +6,56 @@ on:
   workflow_dispatch:
 
 concurrency:
-  group: deploy-ovh
+  group: mirror-ovh-home
   cancel-in-progress: false
 
 jobs:
-  deploy:
+  mirror:
     runs-on: ubuntu-latest
     steps:
-      - name: Checkout
+      - name: Checkout Portfolio
         uses: actions/checkout@v4
-
-      - name: Normalize server dir
-        id: dir
-        env:
-          DIR: ${{ secrets.FTP_SERVER_DIR }}
-        run: echo "path=${DIR%/}/" >> "$GITHUB_OUTPUT"
-
-      - name: Deploy via FTP
-        uses: SamKirkland/FTP-Deploy-Action@v4.3.5
         with:
-          server: ${{ secrets.FTP_SERVER }}
-          username: ${{ secrets.FTP_USERNAME }}
-          password: ${{ secrets.FTP_PASSWORD }}
-          protocol: ftp
-          port: 21
-          server-dir: ${{ steps.dir.outputs.path }}
-          exclude: |
-            **/.git*
-            **/.git*/**
-            .github/**
-            README.md
+          path: source
+
+      - name: Configure SSH
+        env:
+          DEPLOY_KEY: ${{ secrets.MIRROR_DEPLOY_KEY }}
+        run: |
+          install -m 700 -d ~/.ssh
+          printf '%s\n' "$DEPLOY_KEY" > ~/.ssh/mirror_key
+          chmod 600 ~/.ssh/mirror_key
+          ssh-keyscan -H github.com >> ~/.ssh/known_hosts 2>/dev/null
+
+      - name: Mirror into ovh-home/portfolio
+        env:
+          GIT_SSH_COMMAND: ssh -i ~/.ssh/mirror_key -o IdentitiesOnly=yes
+          SOURCE_SHA: ${{ github.sha }}
+        run: |
+          git clone --depth=1 --branch=main git@github.com:Tataneeeeeeeeeee/ovh-home.git target
+          mkdir -p target/portfolio
+          rsync -a --delete \
+            --exclude='.git' \
+            --exclude='.github' \
+            --exclude='README.md' \
+            source/ target/portfolio/
+
+          cd target
+          git config user.name "github-actions[bot]"
+          git config user.email "41898282+github-actions[bot]@users.noreply.github.com"
+
+          if [ -z "$(git status --porcelain)" ]; then
+            echo "No changes to mirror."
+            exit 0
+          fi
+
+          git add -A portfolio
+          git commit -m "mirror(portfolio): sync ${SOURCE_SHA::7}"
+
+          for attempt in 1 2 3; do
+            if git push origin main; then
+              exit 0
+            fi
+            git pull --rebase origin main
+          done
+          exit 1
